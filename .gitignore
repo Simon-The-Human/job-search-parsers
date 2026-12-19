@@ -1,0 +1,20 @@
+# секреты: cookie/токены сессии — НИКОГДА в репозиторий
+youdo_session.json
+*_session.json
+!youdo_session.example.json
+
+# данные и выводы сканов (живут в корне проекта, не в инструменте)
+youdo/
+youdo_test/
+raw/
+raw_test/
+tasks/
+index.jsonl
+*.sqlite
+*.sqlite-journal
+
+# кэши
+__pycache__/
+*.pyc
+.direnv/
+result
