@@ -3,19 +3,33 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    { self, nixpkgs }:
     let
-      systems = [ "x86_64-linux" "aarch64-linux" ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
       forAll = nixpkgs.lib.genAttrs systems;
     in
     {
-      devShells = forAll (system:
-        let pkgs = nixpkgs.legacyPackages.${system}; in
+      devShells = forAll (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
         {
           default = pkgs.mkShell {
             packages = [
               pkgs.python3
-              pkgs.python3Packages.python-lsp-server
+              (pkgs.python3.withPackages (
+                ps:
+                with ps;
+                [
+                  python-lsp-server
+                ]
+                ++ python-lsp-server.optional-dependencies.all
+              ))
               pkgs.sqlite
             ];
             shellHook = ''
@@ -27,6 +41,7 @@
               echo "Emacs: M-x eglot в python-буфере (pylsp найдётся в PATH)."
             '';
           };
-        });
+        }
+      );
     };
 }
