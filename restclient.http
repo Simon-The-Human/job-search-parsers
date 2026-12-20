@@ -34,3 +34,7 @@ Cookie: :cookie
     "sub": [248,130,39,247,37,131,40,249,64,38,250,107,30,34,32,110,84,31,87,109,90,148,146,62,63,244,245,147,246,108],
     "searchRequestId": "5b581f63-3822-568c-0583-861e1a2c6418"
 }
+
+# fl.ru rss feed
+GET https://www.fl.ru/rss/?category=5
+user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36
