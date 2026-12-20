@@ -111,7 +111,7 @@ def main():
             file=a.file, md=a.md, json_out=a.json)
     elif a.cmd == "triage":
         load("parse_youdo", "youdo/parse_youdo.py").run(
-            files=a.files, csv=a.csv, md=a.md, floor=a.floor)
+            files=a.files, csv_out=a.csv, md=a.md, floor=a.floor)
     elif a.cmd == "fetch":
         load("fetch_youdo", "youdo/fetch_youdo.py").run(
             session=a.session, out=a.out, subs=a.subs, virtual=a.virtual, sleep=a.sleep)

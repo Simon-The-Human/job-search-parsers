@@ -71,7 +71,7 @@ def load(path):
         p.feed(raw)
         text = re.sub(r'\n{3,}', '\n\n', ''.join(p.parts))
         return p.title, text
-    lines = [l.strip() for l in raw.splitlines() if l.strip()]
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
     return (lines[0] if lines else ''), '\n'.join(lines[1:])
 
 

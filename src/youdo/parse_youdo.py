@@ -75,9 +75,9 @@ def price_of(item):
         return None
 
 
-def run(files, csv=None, md=None, floor=FLOOR):
+def run(files, csv_out=None, md=None, floor=FLOOR):
     """Интерфейс для src/main.py: офлайн-триаж сохранённых ответов YouDo."""
-    args = SimpleNamespace(files=files, csv=csv, md=md, floor=floor)
+    args = SimpleNamespace(files=files, csv=csv_out, md=md, floor=floor)
 
     paths = []
     for pat in args.files:
