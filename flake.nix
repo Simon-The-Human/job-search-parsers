@@ -31,8 +31,21 @@
               exec ${pkgs.python3}/bin/python3 ${self}/${file} "$@"
             ''
           ) scripts;
+          daily-collect = pkgs.writeShellScriptBin "daily-collect" ''
+            d=../youdo-data/daily-$(date +%F)
+            mkdir -p "$d"
+            ${pkgs.python3}/bin/python3 ${self}/src/flru/rss_fetch.py \
+              --out "$d/flru.md" --db ../youdo-data/flru_seen.sqlite
+            ${pkgs.python3}/bin/python3 ${self}/src/youdo/youdo_pipeline.py \
+              --session src/youdo/youdo_session.json --pages 3 --subs all \
+              --virtual true --sleep 1 --out "$d/youdo"
+            echo "bundle: $d"
+          '';
         in
-        wrappers // { default = wrappers.youdo-pipeline; }
+        wrappers // {
+          default = wrappers.youdo-pipeline;
+          inherit daily-collect;
+        }
       );
 
       apps = forAll (
