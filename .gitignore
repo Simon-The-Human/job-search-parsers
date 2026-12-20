@@ -15,5 +15,4 @@ __pycache__/
 *.pyc
 .direnv/
 result
-/.dir-locals.el
-/.envrc
+/audit_secrets.py
