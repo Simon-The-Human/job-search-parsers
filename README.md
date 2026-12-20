@@ -35,18 +35,18 @@ nix run . -- daily --session src/youdo/youdo_session.json
 
 ## Состав
 
-| Файл | Назначение |
-|---|---|
-| `src/main.py` | единый CLI (argparse только здесь), подкоманды ниже |
-| `src/youdo/youdo_pipeline.py` | `run()`: конвейер списка → карточки → index/chunks |
-| `src/youdo/parse_youdo.py` | `run()`: офлайн-триаж + `verdict_of()` |
-| `src/youdo/fetch_youdo.py` | `run()`: per-sub POST-сборщик + константы SUBS |
-| `src/flru/rss_fetch.py` | `run()`: fl.ru RSS, окно/дедуп/описания |
-| `src/avito/parse_avito.py` | `run()`: офлайн-разбор объявления Авито |
-| `src/youdo/youdo_session.example.json` | шаблон сессии → `youdo_session.json` (gitignored) |
-| `src/*/sample_*` | обезличенные фикстуры для офлайн-прогонов |
-| `flake.nix` | app `job-search` (default), checks ruff, devShell, formatter |
-| `.envrc` / `.dir-locals.el` | direnv `use flake` / prefs pylsp для eglot |
+| Файл                                   | Назначение                                                   |
+|----------------------------------------|--------------------------------------------------------------|
+| `src/main.py`                          | единый CLI (argparse только здесь), подкоманды ниже          |
+| `src/youdo/youdo_pipeline.py`          | `run()`: конвейер списка → карточки → index/chunks           |
+| `src/youdo/parse_youdo.py`             | `run()`: офлайн-триаж + `verdict_of()`                       |
+| `src/youdo/fetch_youdo.py`             | `run()`: per-sub POST-сборщик + константы SUBS               |
+| `src/flru/rss_fetch.py`                | `run()`: fl.ru RSS, окно/дедуп/описания                      |
+| `src/avito/parse_avito.py`             | `run()`: офлайн-разбор объявления Авито                      |
+| `src/youdo/youdo_session.example.json` | шаблон сессии → `youdo_session.json` (gitignored)            |
+| `src/*/sample_*`                       | обезличенные фикстуры для офлайн-прогонов                    |
+| `flake.nix`                            | app `job-search` (default), checks ruff, devShell, formatter |
+| `.envrc` / `.dir-locals.el`            | direnv `use flake` / prefs pylsp для eglot                   |
 
 ## Команды и флаги (полный справочник)
 
