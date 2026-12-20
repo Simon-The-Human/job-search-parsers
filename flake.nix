@@ -17,6 +17,7 @@
         youdo-fetch = "src/youdo/fetch_youdo.py";
         avito-parse = "src/avito/parse_avito.py";
         joblab-parse = "src/joblab/parse_joblab.py";
+        flru-rss = "src/flru/rss_fetch.py";
       };
     in
     {
