@@ -308,7 +308,7 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
         parse_only=None, map_subs=False, floor=1500):
     """Интерфейс для src/main.py. Без argparse — параметры приходят из main."""
     if session is None:
-        session = os.path.join(HERE, "youdo_session.json")
+        session = "src/youdo/youdo_session.json"
     args = SimpleNamespace(session=session, out=out, pages=pages, subs=subs,
                            virtual=virtual, chunk_size=chunk_size, sleep=sleep,
                            max_tasks=max_tasks, rescan=rescan,

@@ -39,7 +39,7 @@ def build_parser():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("youdo", help="конвейер: список -> карточки -> index.jsonl")
-    p.add_argument("--session", default=os.path.join(SRC, "youdo", "youdo_session.json"))
+    p.add_argument("--session", default="src/youdo/youdo_session.json")
     p.add_argument("--out", default="data/youdo")
     p.add_argument("--pages", type=int, default=3)
     p.add_argument("--subs", default="all")
@@ -82,7 +82,7 @@ def build_parser():
     p.add_argument("--sleep", type=float, default=1.0)
 
     p = sub.add_parser("daily", help="fl.ru + YouDo за прогон в data/")
-    p.add_argument("--session", default=os.path.join(SRC, "youdo", "youdo_session.json"))
+    p.add_argument("--session", default="src/youdo/youdo_session.json")
     p.add_argument("--data-root", default="data")
     p.add_argument("--window", default="all", choices=["all", "3-days", "today"])
     p.add_argument("--pages", type=int, default=3)
