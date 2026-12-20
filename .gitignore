@@ -4,11 +4,8 @@ youdo_session.json
 !youdo_session.example.json
 
 # данные и выводы сканов (живут в корне проекта, не в инструменте)
-youdo/
-youdo_test/
 raw/
 raw_test/
-tasks/
 index.jsonl
 *.sqlite
 *.sqlite-journal
