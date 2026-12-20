@@ -55,75 +55,75 @@ nix run . -- daily --session src/youdo/youdo_session.json
 
 ### daily — полный свип (fl.ru + YouDo)
 
-| Флаг | Тип | Дефолт | Смысл |
-|---|---|---|---|
-| `--session` | PATH | `src/youdo/youdo_session.json` | сессия YouDo (cookie) |
-| `--data-root` | DIR | `data` | корень хранилища (`flru/`, `youdo/`) |
-| `--window` | all\|3-days\|today | `all` | окно fl.ru по pubDate |
-| `--pages` | N | `3` | страниц списка YouDo |
-| `--subs` | all\|virtual\|computer\|dev\|id,id | `all` | подкатегории YouDo |
-| `--virtual` | true\|false | `true` | onlyVirtual |
-| `--sleep` | SEC | `1.0` | пауза между запросами |
-| `--min-budget` | N | `1500` | пол бюджета (скрытый проходит) |
-| `--no-fetch` | флаг | — | не ходить в карточки fl.ru |
+| Флаг           | Тип                                | Дефолт                         | Смысл                                |
+|----------------|------------------------------------|--------------------------------|--------------------------------------|
+| `--session`    | PATH                               | `src/youdo/youdo_session.json` | сессия YouDo (cookie)                |
+| `--data-root`  | DIR                                | `data`                         | корень хранилища (`flru/`, `youdo/`) |
+| `--window`     | all\|3-days\|today                 | `all`                          | окно fl.ru по pubDate                |
+| `--pages`      | N                                  | `3`                            | страниц списка YouDo                 |
+| `--subs`       | all\|virtual\|computer\|dev\|id,id | `all`                          | подкатегории YouDo                   |
+| `--virtual`    | true\|false                        | `true`                         | onlyVirtual                          |
+| `--sleep`      | SEC                                | `1.0`                          | пауза между запросами                |
+| `--min-budget` | N                                  | `1500`                         | пол бюджета (скрытый проходит)       |
+| `--no-fetch`   | флаг                               | —                              | не ходить в карточки fl.ru           |
 
 ### youdo — конвейер YouDo
 
-| Флаг | Тип | Дефолт | Смысл |
-|---|---|---|---|
-| `--session` | PATH | `src/youdo/youdo_session.json` | сессия (cookie) |
-| `--out` | DIR | `data/youdo` | хранилище index/chunks |
-| `--pages` | N | `3` | страниц списка (POST page=1..N) |
-| `--subs` | all\|virtual\|computer\|dev\|id,id | `all` | набор подкатегорий |
-| `--virtual` | true\|false | `true` | onlyVirtual; false если true даёт 0 |
-| `--chunk-size` | N | `100` | записей на chunk-файл |
-| `--sleep` | SEC | `1.0` | пауза между запросами |
-| `--max-tasks` | N | `0` | лимит новых карточек (0 = все) |
-| `--rescan` | флаг | — | игнорировать дедуп, пересканировать |
-| `--parse-only` | DIR | — | офлайн: разобрать *.json/*.html без сети |
-| `--map-subs` | флаг | — | сводка sub → вердикты (keep/drop/review) |
-| `--floor` | N | `1500` | пол бюджета для вердикта |
+| Флаг           | Тип                                | Дефолт                         | Смысл                                    |
+|----------------|------------------------------------|--------------------------------|------------------------------------------|
+| `--session`    | PATH                               | `src/youdo/youdo_session.json` | сессия (cookie)                          |
+| `--out`        | DIR                                | `data/youdo`                   | хранилище index/chunks                   |
+| `--pages`      | N                                  | `3`                            | страниц списка (POST page=1..N)          |
+| `--subs`       | all\|virtual\|computer\|dev\|id,id | `all`                          | набор подкатегорий                       |
+| `--virtual`    | true\|false                        | `true`                         | onlyVirtual; false если true даёт 0      |
+| `--chunk-size` | N                                  | `100`                          | записей на chunk-файл                    |
+| `--sleep`      | SEC                                | `1.0`                          | пауза между запросами                    |
+| `--max-tasks`  | N                                  | `0`                            | лимит новых карточек (0 = все)           |
+| `--rescan`     | флаг                               | —                              | игнорировать дедуп, пересканировать      |
+| `--parse-only` | DIR                                | —                              | офлайн: разобрать *.json/*.html без сети |
+| `--map-subs`   | флаг                               | —                              | сводка sub → вердикты (keep/drop/review) |
+| `--floor`      | N                                  | `1500`                         | пол бюджета для вердикта                 |
 
 ### flru — fl.ru RSS
 
-| Флаг | Тип | Дефолт | Смысл |
-|---|---|---|---|
-| `--url` | URL | `https://www.fl.ru/rss/?category=5` | лента (Программирование) |
-| `--window` | all\|3-days\|today | `all` | окно по pubDate; label в имени каталога |
-| `--data-dir` | DIR | `data/flru` | хранилище seen + прогонов |
-| `--cookie` | STR | env `FLRU_COOKIE` | cookie для карточек (гостю может 403) |
-| `--no-fetch` | флаг | — | не ходить в карточки (только заголовки) |
-| `--all` | флаг | — | игнорировать seen-дедуп |
-| `--min-budget` | N | `1500` | пол бюджета; скрытый (None) проходит |
-| `--keep` | REGEX | — | фильтр по заголовку (регистронезависимо) |
-| `--sleep` | SEC | `1.0` | пауза между карточками |
+| Флаг           | Тип                | Дефолт                              | Смысл                                    |
+|----------------|--------------------|-------------------------------------|------------------------------------------|
+| `--url`        | URL                | `https://www.fl.ru/rss/?category=5` | лента (Программирование)                 |
+| `--window`     | all\|3-days\|today | `all`                               | окно по pubDate; label в имени каталога  |
+| `--data-dir`   | DIR                | `data/flru`                         | хранилище seen + прогонов                |
+| `--cookie`     | STR                | env `FLRU_COOKIE`                   | cookie для карточек (гостю может 403)    |
+| `--no-fetch`   | флаг               | —                                   | не ходить в карточки (только заголовки)  |
+| `--all`        | флаг               | —                                   | игнорировать seen-дедуп                  |
+| `--min-budget` | N                  | `1500`                              | пол бюджета; скрытый (None) проходит     |
+| `--keep`       | REGEX              | —                                   | фильтр по заголовку (регистронезависимо) |
+| `--sleep`      | SEC                | `1.0`                               | пауза между карточками                   |
 
 ### triage — офлайн-триаж сохранённых ответов YouDo
 
-| Флаг | Тип | Дефолт | Смысл |
-|---|---|---|---|
-| `files` | glob… | — | файлы `sub_<id>.json` (restclient-ответы) |
-| `--csv` | PATH | — | выгрузка CSV (utf-8-sig) |
-| `--md` | PATH | — | выгрузка Markdown |
-| `--floor` | N | `1500` | пол бюджета |
+| Флаг      | Тип   | Дефолт | Смысл                                     |
+|-----------|-------|--------|-------------------------------------------|
+| `files`   | glob… | —      | файлы `sub_<id>.json` (restclient-ответы) |
+| `--csv`   | PATH  | —      | выгрузка CSV (utf-8-sig)                  |
+| `--md`    | PATH  | —      | выгрузка Markdown                         |
+| `--floor` | N     | `1500` | пол бюджета                               |
 
 ### fetch — per-sub POST-сборщик YouDo (сырые ответы)
 
-| Флаг | Тип | Дефолт | Смысл |
-|---|---|---|---|
-| `--session` | PATH | **обязателен** | сессия (cookie) |
-| `--out` | DIR | `youdo/raw` | куда класть `sub_<id>.json` |
-| `--subs` | all\|virtual\|computer\|dev\|id,id | `all` | подкатегории |
-| `--virtual` | true\|false | `true` | onlyVirtual |
-| `--sleep` | SEC | `1.0` | пауза между sub |
+| Флаг        | Тип                                | Дефолт         | Смысл                       |
+|-------------|------------------------------------|----------------|-----------------------------|
+| `--session` | PATH                               | **обязателен** | сессия (cookie)             |
+| `--out`     | DIR                                | `youdo/raw`    | куда класть `sub_<id>.json` |
+| `--subs`    | all\|virtual\|computer\|dev\|id,id | `all`          | подкатегории                |
+| `--virtual` | true\|false                        | `true`         | onlyVirtual                 |
+| `--sleep`   | SEC                                | `1.0`          | пауза между sub             |
 
 ### avito — разбор одного объявления
 
-| Флаг | Тип | Дефолт | Смысл |
-|---|---|---|---|
-| `file` | PATH | — | сохранённая страница HTML или текст |
-| `-o`, `--md` | PATH | `avito-listing.md` | Markdown-разбор |
-| `--json` | PATH | — | JSON-разбор (опционально) |
+| Флаг         | Тип  | Дефолт             | Смысл                               |
+|--------------|------|--------------------|-------------------------------------|
+| `file`       | PATH | —                  | сохранённая страница HTML или текст |
+| `-o`, `--md` | PATH | `avito-listing.md` | Markdown-разбор                     |
+| `--json`     | PATH | —                  | JSON-разбор (опционально)           |
 
 ## Хранилище (`data/`, gitignored, ничего не затирается)
 
