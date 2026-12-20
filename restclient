@@ -1,0 +1,36 @@
+# Запрос на удалённые задачи в категориях "Виртуальный помощник" "Компьютерная помощь" "Разработка ПО"
+POST https://youdo.com/api/tasks/tasks/
+Content-Type: application/json; charset=utf-8
+Accept: application/json, text/plain, */*
+Accept-Language: ru,en-US;q=0.9,en;q=0.8,sv;q=0.7
+Origin: https://youdo.com
+Referer: https://youdo.com/tasks-all-opened-all
+User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36
+X-Requested-With: XMLHttpRequest
+X-FeaturesetId: 1271
+sec-ch-ua: "Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "Linux"
+Sec-Fetch-Dest: empty
+Sec-Fetch-Mode: cors
+Sec-Fetch-Site: same-origin
+Cookie: :cookie
+
+{
+    "q": "",
+    "list": "all",
+    "status": "opened",
+    "radius": 50,
+    "lat": 55.755864,
+    "lng": 37.617698,
+    "page": 1,
+    "noOffers": false,
+    "onlySbr": false,
+    "onlyB2B": false,
+    "onlyVacancies": false,
+    "priceMin": "",
+    "sortType": 1,
+    "onlyVirtual": true,
+    "sub": [248,130,39,247,37,131,40,249,64,38,250,107,30,34,32,110,84,31,87,109,90,148,146,62,63,244,245,147,246,108],
+    "searchRequestId": "5b581f63-3822-568c-0583-861e1a2c6418"
+}
