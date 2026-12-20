@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """YouDo-конвейер: страницы списка -> карточки задач -> чистые записи + индекс.
 
-stdlib (json/sqlite3/re) + curl для HTTP (urllib ловит 307/WAF). Запуск локальный
+stdlib (json/re) + curl для HTTP (urllib ловит 307/WAF). Запуск локальный
 (здесь POST/GET к youdo недоступны). Сессия: scripts/youdo_session.json
 (cookie + headers + token; Authorization шлётся только при непустом token).
 
@@ -12,10 +12,9 @@ stdlib (json/sqlite3/re) + curl для HTTP (urllib ловит 307/WAF). Зап�
                         *.html (карточки) без сети.
   --map-subs           сводка sub_id -> name с вердиктами и рекомендацией keep/drop.
 
-Хранение:
-  youdo/db.sqlite          индекс дедупа/статусов (быстрый поиск уже сканированных)
-  youdo/tasks/chunk_NNNN.jsonl  полные чистые записи, фикс. размер (default 100)
-  youdo/index.jsonl        короткий мастер-индекс (читается первым, дёшево)
+Хранение (без БД, append-only flat files в data/youdo, gitignored):
+  data/youdo/index.jsonl   мастер-индекс = состояние дедупа + источник map-subs
+  data/youdo/tasks/chunk_NNNN.jsonl  полные чистые записи, фикс. размер (default 100)
 
 Чистая запись карточки: id,url,title,category,category_code,sub_id,sub_name,
 price,price_open,price_min,price_max,offers,views,is_virtual,is_vacancy,is_sbr,
@@ -29,7 +28,6 @@ import importlib.util
 import json
 import os
 import re
-import sqlite3
 import subprocess
 import sys
 import time
@@ -232,16 +230,43 @@ def clean_task(raw_html):
     }
 
 
-def open_db(out):
-    os.makedirs(out, exist_ok=True)
-    db = sqlite3.connect(os.path.join(out, "db.sqlite"))
-    db.execute("""CREATE TABLE IF NOT EXISTS tasks(
-        id INTEGER PRIMARY KEY, url TEXT, sub_id INTEGER, sub_name TEXT,
-        category TEXT, title TEXT, price INTEGER, offers INTEGER, views INTEGER,
-        is_virtual INTEGER, verdict TEXT, chunk TEXT, scanned_at TEXT,
-        descr_len INTEGER)""")
-    db.commit()
-    return db
+def read_index(out):
+    """Append-only master index.jsonl — единственное состояние (без БД)."""
+    path = os.path.join(out, "index.jsonl")
+    if not os.path.exists(path):
+        return []
+    recs = []
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                try:
+                    recs.append(json.loads(line))
+                except ValueError:
+                    continue
+    return recs
+
+
+def known_ids(out):
+    return {r.get("id") for r in read_index(out) if r.get("id") is not None}
+
+
+def map_subs_report(out):
+    """Сводка sub -> вердикты, чисто функционально из index.jsonl."""
+    agg = {}
+    for rec in read_index(out):
+        key = (rec.get("sub_id"), rec.get("sub_name"))
+        a = agg.setdefault(key, {"total": 0, "KEEP": 0, "people": 0, "grey": 0, "other": 0})
+        v = rec.get("verdict")
+        a["total"] += 1
+        a[v if v in ("KEEP", "people", "grey") else "other"] += 1
+    lines = ["sub_id | name | total | KEEP | people | grey | other | verdict"]
+    for (sid, name), a in sorted(agg.items(), key=lambda kv: -kv[1]["KEEP"]):
+        keep = "keep" if a["KEEP"] else (
+            "drop" if a["people"] + a["grey"] >= a["total"] // 2 else "review")
+        lines.append("%s | %s | %d | %d | %d | %d | %d | %s" %
+                     (sid, name, a["total"], a["KEEP"], a["people"], a["grey"], a["other"], keep))
+    return "\n".join(lines)
 
 
 def chunk_writer(out, chunk_size):
@@ -266,7 +291,7 @@ def chunk_writer(out, chunk_size):
     return write, state
 
 
-def store(db, write, rec, verdict, out):
+def store(write, rec, verdict, out):
     rec = dict(rec)
     rec["verdict"] = verdict
     chunk = write(rec)
@@ -276,15 +301,9 @@ def store(db, write, rec, verdict, out):
                               "price", "price_open", "price_max", "offers",
                               "verdict", "chunk")},
                             ensure_ascii=False) + "\n")
-    db.execute("INSERT OR REPLACE INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-               (rec.get("id"), rec.get("url"), rec.get("sub_id"), rec.get("sub_name"),
-                rec.get("category"), rec.get("title"), rec.get("price"), rec.get("offers"),
-                rec.get("views"), 1 if rec.get("is_virtual") else 0, verdict, chunk,
-                time.strftime("%Y-%m-%dT%H:%M:%S"), len(rec.get("description") or "")))
-    db.commit()
 
 
-def run(session=None, out="youdo", pages=0, subs="all", virtual="true",
+def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
         chunk_size=100, sleep=1.0, max_tasks=0, rescan=False,
         parse_only=None, map_subs=False, floor=1500):
     """Интерфейс для src/main.py. Без argparse — параметры приходят из main."""
@@ -295,9 +314,9 @@ def run(session=None, out="youdo", pages=0, subs="all", virtual="true",
                            max_tasks=max_tasks, rescan=rescan,
                            parse_only=parse_only, map_subs=map_subs, floor=floor)
 
-    db = open_db(args.out)
+    os.makedirs(args.out, exist_ok=True)
     write, state = chunk_writer(args.out, args.chunk_size)
-    known = {r[0] for r in db.execute("SELECT id FROM tasks")} if not args.rescan else set()
+    known = set() if args.rescan else known_ids(args.out)
 
     records = []
     if args.parse_only:
@@ -362,24 +381,12 @@ def run(session=None, out="youdo", pages=0, subs="all", virtual="true",
         v = rec.get("verdict") or PY.verdict_of(
             " ".join(str(rec.get(k) or "") for k in ("title", "description", "sub_name", "category")),
             rec.get("price") or None, floor=args.floor)
-        store(db, write, rec, v, args.out)
+        store(write, rec, v, args.out)
         known.add(rec["id"])
     if state["fh"]:
         state["fh"].close()
 
     if args.map_subs:
-        print("sub_id | name | total | KEEP | people | grey | other | verdict")
-        rows = db.execute("SELECT sub_id, sub_name, verdict, COUNT(*) FROM tasks "
-                          "GROUP BY sub_id, sub_name, verdict").fetchall()
-        agg = {}
-        for sid, name, v, c in rows:
-            a = agg.setdefault((sid, name), {"total": 0, "KEEP": 0, "people": 0, "grey": 0, "other": 0})
-            a["total"] += c
-            a[v if v in ("KEEP", "people", "grey") else "other"] += c
-        for (sid, name), a in sorted(agg.items(), key=lambda kv: -kv[1]["KEEP"]):
-            keep = "keep" if a["KEEP"] else ("drop" if a["people"] + a["grey"] >= a["total"] // 2 else "review")
-            print("%s | %s | %d | %d | %d | %d | %d | %s" %
-                  (sid, name, a["total"], a["KEEP"], a["people"], a["grey"], a["other"], keep))
-    print("stored %d records; db=%s/db.sqlite; index=%s/index.jsonl" %
-          (len(records), args.out, args.out), file=sys.stderr)
-
+        print(map_subs_report(args.out))
+    print("stored %d records; index=%s/index.jsonl" %
+          (len(records), args.out), file=sys.stderr)

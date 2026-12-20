@@ -138,4 +138,3 @@ def run(files, csv_out=None, md=None, floor=FLOOR):
         open(args.md, "w", encoding="utf-8").write(out)
     print(out)
     print("rows:", len(rows), "| subs:", len(per_sub))
-

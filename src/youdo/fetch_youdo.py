@@ -142,4 +142,3 @@ def run(session, out="youdo/raw", subs="all", virtual="true", sleep=1.0):
             json.dump(obj, fh, ensure_ascii=False)
         print("sub %s: %d items -> %s" % (sid, n, path))
         time.sleep(args.sleep)
-

@@ -18,7 +18,7 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           job-search = pkgs.writeShellScriptBin "job-search" ''
-            export PATH=${nixpkgs.lib.makeBinPath [ pkgs.curl pkgs.sqlite ]}:$PATH
+            export PATH=${nixpkgs.lib.makeBinPath [ pkgs.curl ]}:$PATH
             exec ${pkgs.python3}/bin/python3 ${self}/src/main.py "$@"
           '';
         in
@@ -59,12 +59,11 @@
                 ++ python-lsp-server.optional-dependencies.all
               ))
               pkgs.curl
-              pkgs.sqlite
               pkgs.ruff
             ];
             shellHook = ''
-              echo "job-search: nix run . -- daily --session src/youdo/youdo_session.json --out-root ../youdo-data"
-              echo "            nix run . -- youdo --map-subs --out ../youdo-data   |   nix flake check"
+              echo "job-search: nix run . -- daily --session src/youdo/youdo_session.json"
+              echo "            nix run . -- flru --window today   |   nix run . -- youdo --map-subs   |   nix flake check"
             '';
           };
         }

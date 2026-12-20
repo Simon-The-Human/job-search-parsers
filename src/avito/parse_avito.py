@@ -117,4 +117,3 @@ def run(file, md='avito-listing.md', json_out=''):
         fh.write('## Описание\n\n%s\n' % d['description'])
     print('md:', a.md, ('| json: ' + a.json) if a.json else '')
     print('флаги:', d['red_flags'] or 'нет', '| bait:', d['bait_number_for_trainee'])
-
