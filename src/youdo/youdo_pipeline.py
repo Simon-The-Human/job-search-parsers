@@ -89,28 +89,66 @@ def headers(cookie, extra, token=None, json_body=False):
     return h
 
 
+def page_headers(cookie, extra):
+    """Навигационные заголовки для GET карточки /t<id> (HTML, не API).
+
+    API-заголовки (accept: json, x-requested-with) на page-endpoint дают
+    цикл редиректов (curl 47). Карточку запрашиваем как обычный браузер.
+    """
+    h = {
+        "accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
+                   "image/avif,image/webp,*/*;q=0.8"),
+        "accept-language": "ru,en-US;q=0.9,en;q=0.8",
+        "user-agent": UA,
+        "cookie": cookie,
+        "sec-ch-ua": '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"',
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": '"Linux"',
+        "sec-fetch-dest": "document",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-site": "none",
+        "sec-fetch-user": "?1",
+        "upgrade-insecure-requests": "1",
+    }
+    h.update({k.lower(): v for k, v in (extra or {}).items()})
+    return h
+
+
 def http(url, cookie, extra, token, body=None, hops=0):
     """curl-бэкенд (как restclient): urllib ловит 307/WAF, curl проходит.
 
-    Логируем эффективный URL и код; login-редирект = протухшая cookie.
+    POST списка — API-заголовки; GET карточки — навигационные (иначе цикл
+    редиректов). При сбое дампим цепочку Location, чтобы видеть петлю.
     """
-    cmd = ["curl", "-sS", "-L", "--max-redirs", "5", "--max-time", "60",
-           "-w", "\n%{http_code} %{url_effective}", url]
-    for k, v in headers(cookie, extra, token, body is not None).items():
+    is_post = body is not None
+    hdrs = headers(cookie, extra, token, True) if is_post else page_headers(cookie, extra)
+    cmd = ["curl", "-sS", "-L", "--compressed", "--max-redirs", "5", "--max-time", "60",
+           "-w", "\n%{http_code} %{url_effective} %{num_redirects}", url]
+    for k, v in hdrs.items():
         cmd += ["-H", "%s: %s" % (k, v)]
-    if body is not None:
+    if is_post:
         cmd += ["--data", json.dumps(body)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise RuntimeError("curl %s: %s" % (url, proc.stderr.strip()))
     payload, _, tail = proc.stdout.rpartition("\n")
-    code, _, eff = tail.partition(" ")
-    print("http %s -> %s %s" % (url, code, eff), file=sys.stderr)
+    code, _, rest = tail.partition(" ")
+    eff, _, nred = rest.partition(" ")
+    if proc.returncode != 0 or code != "200":
+        dcmd = ["curl", "-sS", "-L", "--compressed", "--max-redirs", "8",
+                "-D", "-", "-o", "/dev/null", url]
+        for k, v in hdrs.items():
+            dcmd += ["-H", "%s: %s" % (k, v)]
+        if is_post:
+            dcmd += ["--data", json.dumps(body)]
+        d = subprocess.run(dcmd, capture_output=True, text=True)
+        chain = [ln for ln in d.stdout.splitlines()
+                 if ln.lower().startswith(("location:", "http/"))]
+        print("redirect chain %s:\n%s" % (url, "\n".join(chain)), file=sys.stderr)
+        raise RuntimeError("curl %s: rc=%s code=%s redirects=%s eff=%s" %
+                           (url, proc.returncode, code, nred, eff))
+    print("http %s -> %s (%s redirs)" % (url, code, nred), file=sys.stderr)
     if any(w in eff for w in ("login", "auth", "signin")):
         raise RuntimeError("redirect to login (%s): cookie протух, обнови сессию" % eff)
-    if code != "200":
-        raise RuntimeError("HTTP %s %s" % (code, eff))
-    if body is not None and not payload.lstrip().startswith("{"):
+    if is_post and not payload.lstrip().startswith("{"):
         raise RuntimeError("non-JSON ответ списка (WAF/login?): %.80s" % payload)
     return payload
 
