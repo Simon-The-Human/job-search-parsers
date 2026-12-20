@@ -17,7 +17,6 @@
         youdo-fetch = "src/youdo/fetch_youdo.py";
         avito-parse = "src/avito/parse_avito.py";
         joblab-parse = "src/joblab/parse_joblab.py";
-        secrets-audit = "audit_secrets.py";
       };
     in
     {
@@ -64,7 +63,6 @@
             ];
             shellHook = ''
               echo "parser-tool: nix run .#youdo-pipeline -- --pages 3 --subs all --virtual true --out ../youdo-data"
-              echo "             nix run .#secrets-audit -- .   |   nix flake check"
             '';
           };
         }
