@@ -12,7 +12,8 @@ searchRequestId ответ пустой/ошибка - повторяет без
 Сохраняет youdo/raw/sub_<id>.json и печатает число Items.
 Только stdlib (urllib), pip не нужен.
 """
-import argparse
+from types import SimpleNamespace
+
 import json
 import os
 import sys
@@ -99,16 +100,9 @@ def items_of(obj):
     return ro.get("Items") or []
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--session", required=True)
-    ap.add_argument("--out", default="youdo/raw")
-    ap.add_argument("--subs", default="all",
-                    help="all | virtual | computer | dev |comma-separated ids")
-    ap.add_argument("--virtual", default="true", choices=["true", "false"],
-                    help="onlyVirtual; false пробовать если true даёт 0")
-    ap.add_argument("--sleep", type=float, default=1.0)
-    args = ap.parse_args()
+def run(session, out="youdo/raw", subs="all", virtual="true", sleep=1.0):
+    """Интерфейс для src/main.py: сбор ленты YouDo по sub (POST на своей машине)."""
+    args = SimpleNamespace(session=session, out=out, subs=subs, virtual=virtual, sleep=sleep)
 
     sess = json.load(open(args.session, encoding="utf-8"))
     cookie = sess.get("cookie", "")
@@ -149,6 +143,3 @@ def main():
         print("sub %s: %d items -> %s" % (sid, n, path))
         time.sleep(args.sleep)
 
-
-if __name__ == "__main__":
-    main()

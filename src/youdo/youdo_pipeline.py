@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """YouDo-конвейер: страницы списка -> карточки задач -> чистые записи + индекс.
 
-Только stdlib (urllib/json/sqlite3/re). Запускается локально у пользователя
+stdlib (json/sqlite3/re) + curl для HTTP (urllib ловит 307/WAF). Запуск локальный
 (здесь POST/GET к youdo недоступны). Сессия: scripts/youdo_session.json
 (cookie + headers + token; Authorization шлётся только при непустом token).
 
@@ -22,18 +22,17 @@ price,price_open,price_min,price_max,offers,views,is_virtual,is_vacancy,is_sbr,
 is_b2b,is_fee_free,has_executor,is_suspicious,created,deadline,city,addr_count,
 creator_finished,description(без HTML),verdict,chunk.
 """
-import argparse
+from types import SimpleNamespace
+
 import html as html_mod
 import importlib.util
 import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("py", os.path.join(HERE, "parse_youdo.py"))
@@ -91,19 +90,29 @@ def headers(cookie, extra, token=None, json_body=False):
 
 
 def http(url, cookie, extra, token, body=None, hops=0):
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data,
-                                 headers=headers(cookie, extra, token, body is not None),
-                                 method="POST" if body is not None else "GET")
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        if e.code in (301, 302, 303, 307, 308) and hops < 4:
-            loc = e.headers.get("Location")
-            if loc:
-                return http(urllib.parse.urljoin(url, loc), cookie, extra, token, body, hops + 1)
-        raise
+    """curl-бэкенд (как restclient): urllib ловит 307/WAF, curl проходит.
+
+    Логируем эффективный URL и код; login-редирект = протухшая cookie.
+    """
+    cmd = ["curl", "-sS", "-L", "--max-redirs", "5", "--max-time", "60",
+           "-w", "\n%{http_code} %{url_effective}", url]
+    for k, v in headers(cookie, extra, token, body is not None).items():
+        cmd += ["-H", "%s: %s" % (k, v)]
+    if body is not None:
+        cmd += ["--data", json.dumps(body)]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError("curl %s: %s" % (url, proc.stderr.strip()))
+    payload, _, tail = proc.stdout.rpartition("\n")
+    code, _, eff = tail.partition(" ")
+    print("http %s -> %s %s" % (url, code, eff), file=sys.stderr)
+    if any(w in eff for w in ("login", "auth", "signin")):
+        raise RuntimeError("redirect to login (%s): cookie протух, обнови сессию" % eff)
+    if code != "200":
+        raise RuntimeError("HTTP %s %s" % (code, eff))
+    if body is not None and not payload.lstrip().startswith("{"):
+        raise RuntimeError("non-JSON ответ списка (WAF/login?): %.80s" % payload)
+    return payload
 
 
 def gen_list_requests(pages, subs, virtual):
@@ -226,7 +235,8 @@ def store(db, write, rec, verdict, out):
     with open(os.path.join(out, "index.jsonl"), "a", encoding="utf-8") as fh:
         fh.write(json.dumps({k: rec.get(k) for k in
                              ("id", "url", "sub_id", "sub_name", "category", "title",
-                              "price", "price_max", "offers", "verdict", "chunk")},
+                              "price", "price_open", "price_max", "offers",
+                              "verdict", "chunk")},
                             ensure_ascii=False) + "\n")
     db.execute("INSERT OR REPLACE INTO tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                (rec.get("id"), rec.get("url"), rec.get("sub_id"), rec.get("sub_name"),
@@ -236,20 +246,16 @@ def store(db, write, rec, verdict, out):
     db.commit()
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--session", default=os.path.join(HERE, "youdo_session.json"))
-    ap.add_argument("--out", default="youdo")
-    ap.add_argument("--pages", type=int, default=0)
-    ap.add_argument("--subs", default="all")
-    ap.add_argument("--virtual", default="true", choices=["true", "false"])
-    ap.add_argument("--chunk-size", type=int, default=100)
-    ap.add_argument("--sleep", type=float, default=1.0)
-    ap.add_argument("--max-tasks", type=int, default=0)
-    ap.add_argument("--rescan", action="store_true")
-    ap.add_argument("--parse-only", default=None, metavar="DIR")
-    ap.add_argument("--map-subs", action="store_true")
-    args = ap.parse_args()
+def run(session=None, out="youdo", pages=0, subs="all", virtual="true",
+        chunk_size=100, sleep=1.0, max_tasks=0, rescan=False,
+        parse_only=None, map_subs=False, floor=1500):
+    """Интерфейс для src/main.py. Без argparse — параметры приходят из main."""
+    if session is None:
+        session = os.path.join(HERE, "youdo_session.json")
+    args = SimpleNamespace(session=session, out=out, pages=pages, subs=subs,
+                           virtual=virtual, chunk_size=chunk_size, sleep=sleep,
+                           max_tasks=max_tasks, rescan=rescan,
+                           parse_only=parse_only, map_subs=map_subs, floor=floor)
 
     db = open_db(args.out)
     write, state = chunk_writer(args.out, args.chunk_size)
@@ -317,7 +323,7 @@ def main():
             continue
         v = rec.get("verdict") or PY.verdict_of(
             " ".join(str(rec.get(k) or "") for k in ("title", "description", "sub_name", "category")),
-            rec.get("price") or None)
+            rec.get("price") or None, floor=args.floor)
         store(db, write, rec, v, args.out)
         known.add(rec["id"])
     if state["fh"]:
@@ -339,6 +345,3 @@ def main():
     print("stored %d records; db=%s/db.sqlite; index=%s/index.jsonl" %
           (len(records), args.out, args.out), file=sys.stderr)
 
-
-if __name__ == "__main__":
-    main()

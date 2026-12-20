@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """fl.ru RSS: только новые задания + их описания -> md-пачка для агента.
 
-Дедуп нативный для RSS: identity = guid (permalink), храним в sqlite seen;
-то, что уже запрашивал, повторно не выдаётся и не шлётся агенту.
-
-    nix run .#flru-rss -- --out ../youdo-data/daily-2026-12-20/flru.md
-    nix run .#flru-rss -- --no-fetch --min-budget 1500 --keep 'python|бот|парс'
+Без argparse — интерфейс run(...) для src/main.py. Дедуп нативный для RSS:
+identity = guid (permalink), храним в sqlite seen; уже запрошенное повторно
+не выдаётся. Бюджет: скрытая цена (None) проходит всегда, --min-budget
+применяется только к известной цене.
 
 Заголовок ровно один — user-agent, как в restclient.http репо. Cookie для
-карточек опционально: --cookie или env FLRU_COOKIE (карточки гостю могут 403).
+карточек опционально (cookie=... или env FLRU_COOKIE); гостю карточка может 403.
 Описание берётся только из div.fl-project-content__description-text.
 """
-import argparse
 import html as html_mod
 import json
 import os
@@ -82,58 +81,48 @@ def open_seen(path):
     return db
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--url", default="https://www.fl.ru/rss/?category=5")
-    ap.add_argument("--out", default=None, help="md-пачка; без него строки в stdout")
-    ap.add_argument("--jsonl", default=None)
-    ap.add_argument("--db", default="flru_seen.sqlite")
-    ap.add_argument("--cookie", default=os.environ.get("FLRU_COOKIE"))
-    ap.add_argument("--no-fetch", action="store_true", help="не ходить в карточки")
-    ap.add_argument("--all", action="store_true", help="игнорировать seen-дедуп")
-    ap.add_argument("--min-budget", type=int, default=0)
-    ap.add_argument("--keep", default=None, help="regex по заголовку")
-    ap.add_argument("--sleep", type=float, default=1.0)
-    args = ap.parse_args()
-
-    db = open_seen(args.db)
-    known = {r[0] for r in db.execute("SELECT guid FROM seen")} if not args.all else set()
-    items = parse(fetch(args.url))
-    rx = re.compile(args.keep, re.I) if args.keep else None
+def run(url="https://www.fl.ru/rss/?category=5", out=None, jsonl=None,
+        db="../youdo-data/flru_seen.sqlite", cookie=None, no_fetch=False,
+        fetch_all=False, min_budget=1500, keep=None, sleep=1.0):
+    """Интерфейс для src/main.py: новые задания fl.ru + описания -> md/jsonl."""
+    cookie = cookie or os.environ.get("FLRU_COOKIE")
+    seen_db = open_seen(db)
+    known = set() if fetch_all else {r[0] for r in seen_db.execute("SELECT guid FROM seen")}
+    items = parse(fetch(url))
+    rx = re.compile(keep, re.I) if keep else None
     rows = [i for i in items
-            if (i["budget"] is None or i["budget"] >= args.min_budget)
+            if (i["budget"] is None or i["budget"] >= min_budget)
             and (rx is None or rx.search(i["title"]))
-            and (args.all or i["guid"] not in known)]
+            and (fetch_all or i["guid"] not in known)]
 
     md = ["# fl.ru новые задания (%s)" % time.strftime("%Y-%m-%d %H:%M"), ""]
-    for n, i in enumerate(rows, 1):
+    for i in rows:
         desc = ""
-        if not args.no_fetch:
+        if not no_fetch:
             try:
-                desc = description(fetch(i["url"], args.cookie))
+                desc = description(fetch(i["url"], cookie))
             except Exception as exc:  # noqa: BLE001
                 desc = "(карточка недоступна: %s)" % exc
-            time.sleep(args.sleep)
+            time.sleep(sleep)
         i["description"] = desc
         md += ["## %s" % i["title"],
                "- url: %s" % i["url"],
-               "- budget: %s | published: %s" % (i["budget"], i["published"]),
+               "- budget: %s | published: %s" % (
+                   i["budget"] if i["budget"] is not None else "скрыт", i["published"]),
                "", desc or "(описание не запрошено)", ""]
-        db.execute("INSERT OR REPLACE INTO seen VALUES(?,?,?,?)",
-                   (i["guid"], i["url"], i["published"], time.strftime("%Y-%m-%dT%H:%M:%S")))
-        db.commit()
+        seen_db.execute("INSERT OR REPLACE INTO seen VALUES(?,?,?,?)",
+                        (i["guid"], i["url"], i["published"],
+                         time.strftime("%Y-%m-%dT%H:%M:%S")))
+        seen_db.commit()
         print("%s | %s | %s" % (i["budget"], i["title"], i["url"]))
-    if args.out:
-        os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-        open(args.out, "w", encoding="utf-8").write("\n".join(md) + "\n")
-    if args.jsonl:
-        os.makedirs(os.path.dirname(args.jsonl) or ".", exist_ok=True)
-        with open(args.jsonl, "w", encoding="utf-8") as fh:
+    if out:
+        os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+        open(out, "w", encoding="utf-8").write("\n".join(md) + "\n")
+    if jsonl:
+        os.makedirs(os.path.dirname(jsonl) or ".", exist_ok=True)
+        with open(jsonl, "w", encoding="utf-8") as fh:
             for i in rows:
                 fh.write(json.dumps(i, ensure_ascii=False) + "\n")
-    print("feed: %d -> new: %d (seen db: %s)" % (len(items), len(rows), args.db),
+    print("feed: %d -> new: %d (seen db: %s)" % (len(items), len(rows), db),
           file=sys.stderr)
-
-
-if __name__ == "__main__":
-    main()
+    return rows

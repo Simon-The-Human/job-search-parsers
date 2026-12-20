@@ -14,7 +14,8 @@
 описание, телефоны (только локально, в чат не выносить), красные флаги (взнос
 вперёд, плата за обучение/материалы) и bait-цифры для учеников/без опыта.
 """
-import argparse
+from types import SimpleNamespace
+
 import json
 import re
 from html.parser import HTMLParser
@@ -94,12 +95,9 @@ def parse(path):
             'bait_number_for_trainee': bait, 'description': desc[:2000], 'source_file': path}
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('file')
-    ap.add_argument('-o', '--md', default='avito-listing.md')
-    ap.add_argument('--json', default='')
-    a = ap.parse_args()
+def run(file, md='avito-listing.md', json_out=''):
+    """Интерфейс для src/main.py: разбор одного сохранённого объявления Авито."""
+    a = SimpleNamespace(file=file, md=md, json=json_out)
     d = parse(a.file)
     if a.json:
         with open(a.json, 'w', encoding='utf-8') as fh:
@@ -120,6 +118,3 @@ def main():
     print('md:', a.md, ('| json: ' + a.json) if a.json else '')
     print('флаги:', d['red_flags'] or 'нет', '| bait:', d['bait_number_for_trainee'])
 
-
-if __name__ == '__main__':
-    main()

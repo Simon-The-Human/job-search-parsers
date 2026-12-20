@@ -1,5 +1,5 @@
 {
-  description = "Parser tool: YouDo/Avito/JobLab sweep; stdlib Python, pylsp, ruff; apps + checks";
+  description = "job-search parsers: единая точка входа src/main.py; stdlib Python + curl";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -11,49 +11,35 @@
         "aarch64-linux"
       ];
       forAll = nixpkgs.lib.genAttrs systems;
-      scripts = {
-        youdo-pipeline = "src/youdo/youdo_pipeline.py";
-        youdo-triage = "src/youdo/parse_youdo.py";
-        youdo-fetch = "src/youdo/fetch_youdo.py";
-        avito-parse = "src/avito/parse_avito.py";
-        joblab-parse = "src/joblab/parse_joblab.py";
-        flru-rss = "src/flru/rss_fetch.py";
-      };
     in
     {
       packages = forAll (
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          wrappers = nixpkgs.lib.mapAttrs (
-            name: file:
-            pkgs.writeShellScriptBin name ''
-              exec ${pkgs.python3}/bin/python3 ${self}/${file} "$@"
-            ''
-          ) scripts;
-          daily-collect = pkgs.writeShellScriptBin "daily-collect" ''
-            d=../youdo-data/daily-$(date +%F)
-            mkdir -p "$d"
-            ${pkgs.python3}/bin/python3 ${self}/src/flru/rss_fetch.py \
-              --out "$d/flru.md" --db ../youdo-data/flru_seen.sqlite
-            ${pkgs.python3}/bin/python3 ${self}/src/youdo/youdo_pipeline.py \
-              --session src/youdo/youdo_session.json --pages 3 --subs all \
-              --virtual true --sleep 1 --out "$d/youdo"
-            echo "bundle: $d"
+          job-search = pkgs.writeShellScriptBin "job-search" ''
+            export PATH=${nixpkgs.lib.makeBinPath [ pkgs.curl pkgs.sqlite ]}:$PATH
+            exec ${pkgs.python3}/bin/python3 ${self}/src/main.py "$@"
           '';
         in
-        wrappers // {
-          default = wrappers.youdo-pipeline;
-          inherit daily-collect;
+        {
+          default = job-search;
+          inherit job-search;
         }
       );
 
       apps = forAll (
         system:
-        nixpkgs.lib.mapAttrs (name: pkg: {
-          type = "app";
-          program = "${pkg}/bin/${name}";
-        }) self.packages.${system}
+        {
+          default = {
+            type = "app";
+            program = "${self.packages.${system}.job-search}/bin/job-search";
+          };
+          job-search = {
+            type = "app";
+            program = "${self.packages.${system}.job-search}/bin/job-search";
+          };
+        }
       );
 
       devShells = forAll (
@@ -72,11 +58,13 @@
                 ]
                 ++ python-lsp-server.optional-dependencies.all
               ))
+              pkgs.curl
               pkgs.sqlite
               pkgs.ruff
             ];
             shellHook = ''
-              echo "parser-tool: nix run .#youdo-pipeline -- --pages 3 --subs all --virtual true --out ../youdo-data"
+              echo "job-search: nix run . -- daily --session src/youdo/youdo_session.json --out-root ../youdo-data"
+              echo "            nix run . -- youdo --map-subs --out ../youdo-data   |   nix flake check"
             '';
           };
         }

@@ -10,13 +10,13 @@ CAPTCHA/SMS-фермы/визовые боты); people-роли; бюджет �
 Группирует по sub и даёт вердикт keep/drop по числу прошедших фильтр задач.
 Только stdlib.
 """
-import argparse
+from types import SimpleNamespace
+
 import csv
 import glob
 import json
 import os
 import re
-import sys
 
 GREY = re.compile(
     r"накрутк|просмотр|лайк|подписчик|рассылк|спам|обзвон|прозвон|холодн|"
@@ -75,13 +75,9 @@ def price_of(item):
         return None
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("files", nargs="+")
-    ap.add_argument("-o", "--csv", default=None)
-    ap.add_argument("--md", default=None)
-    ap.add_argument("--floor", type=int, default=FLOOR)
-    args = ap.parse_args()
+def run(files, csv=None, md=None, floor=FLOOR):
+    """Интерфейс для src/main.py: офлайн-триаж сохранённых ответов YouDo."""
+    args = SimpleNamespace(files=files, csv=csv, md=md, floor=floor)
 
     paths = []
     for pat in args.files:
@@ -143,6 +139,3 @@ def main():
     print(out)
     print("rows:", len(rows), "| subs:", len(per_sub))
 
-
-if __name__ == "__main__":
-    main()
