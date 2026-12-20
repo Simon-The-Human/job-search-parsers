@@ -39,6 +39,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("py", os.path.join(HERE, "parse_youdo.py"))
 PY = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(PY)
+spec_fy = importlib.util.spec_from_file_location("fy", os.path.join(HERE, "fetch_youdo.py"))
+FY = importlib.util.module_from_spec(spec_fy)
+spec_fy.loader.exec_module(FY)
 
 BASE = "https://youdo.com"
 API = BASE + "/api/tasks/tasks/"
@@ -271,10 +274,10 @@ def main():
                     records.append(rec)
     else:
         cookie, extra, token = load_session(args.session)
-        subs = PY.ALL_SUBS if args.subs == "all" else (
-            PY.SUBS_VIRTUAL if args.subs == "virtual" else
-            PY.SUBS_COMPUTER if args.subs == "computer" else
-            PY.SUBS_DEV if args.subs == "dev" else
+        subs = FY.ALL_SUBS if args.subs == "all" else (
+            FY.SUBS_VIRTUAL if args.subs == "virtual" else
+            FY.SUBS_COMPUTER if args.subs == "computer" else
+            FY.SUBS_DEV if args.subs == "dev" else
             [int(x) for x in args.subs.split(",")])
         bodies = gen_list_requests(args.pages or 1, subs, args.virtual == "true")
         raws = []
