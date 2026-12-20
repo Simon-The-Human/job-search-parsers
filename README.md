@@ -1,31 +1,32 @@
 # parser-tool
 
 Общий инструмент парсинга площадок (YouDo, Авито, JobLab). Отделён от проекта
-поиска работы: программа здесь, данные сканов — в корне проекта (`youdo/`,
-`uploads/`). Только stdlib Python: без uv, без poetry, без venv.
+поиска работы: программа здесь (`src/<площадка>/`), данные сканов — вне репо
+(`../youdo-data/`, локальные uploads). Только stdlib Python: без uv, без poetry, без venv.
 
 ## Состав
 
 | Файл | Назначение |
 |---|---|
-| `youdo_pipeline.py` | конвейер: N страниц списка → склейка Items → GET карточек → чистые записи + индекс + sqlite-дедуп |
-| `fetch_youdo.py` | старый per-sub POST-сборщик (оставлен для совместимости) |
-| `parse_youdo.py` | офлайн-триаж списков: grey/people/site/vague/off-profile/below-floor/KEEP |
-| `parse_avito.py` | офлайн-парсер страниц Авито (страницы присылаются вручную) |
-| `parse_joblab.py` | офлайн-парсер JobLab |
-| `youdo_session.example.json` | шаблон сессии; скопируй в `youdo_session.json` и вставь cookie |
-| `sample_*` | фикстуры для офлайн-тестов |
-| `flake.nix` | devShell: python3 + pylsp + sqlite |
+| `src/youdo/youdo_pipeline.py` | конвейер: N страниц списка → склейка Items → GET карточек → чистые записи + индекс + sqlite-дедуп |
+| `src/youdo/fetch_youdo.py` | per-sub POST-сборщик (совместимость) |
+| `src/youdo/parse_youdo.py` | офлайн-триаж списков: grey/people/site/vague/off-profile/below-floor/KEEP |
+| `src/avito/parse_avito.py` | офлайн-парсер страниц Авито (страницы присылаются вручную) |
+| `src/joblab/parse_joblab.py` | офлайн-парсер JobLab |
+| `src/youdo/youdo_session.example.json` | шаблон сессии → `youdo_session.json` (gitignored) |
+| `src/*/sample_*` | фикстуры: список, обезличенная карточка `sample_task_card.html`, avito/joblab |
+| `flake.nix` | apps (`nix run .#…`), checks (ruff), devShell (pylsp+all, ruff, sqlite), formatter |
 | `.envrc` | direnv: `use flake` |
+| `.dir-locals.el` | стандартные prefs плагинов pylsp для eglot |
 
-## Запуск (из корня проекта)
+## Запуск (корень репо)
 
 ```txt
-nix develop          # или direnv allow (см. .envrc в корне и здесь)
-python3 tools/parsers/youdo_pipeline.py --pages 3 --subs all --virtual true --sleep 1
-python3 tools/parsers/youdo_pipeline.py --map-subs
-python3 tools/parsers/youdo_pipeline.py --parse-only youdo/raw --map-subs   # офлайн
-sqlite3 youdo/db.sqlite "select sub_name, verdict, count(*) from tasks group by 1,2"
+nix develop          # или direnv allow / envrc в Emacs
+nix run .#youdo-pipeline -- --pages 3 --subs all --virtual true --sleep 1 --out ../youdo-data
+nix run .#youdo-pipeline -- --out ../youdo-data --map-subs
+nix run .#youdo-pipeline -- --parse-only src/youdo --map-subs --out ../youdo-data   # офлайн на фикстурах
+sqlite3 ../youdo-data/db.sqlite "select sub_name, verdict, count(*) from tasks group by 1,2"
 ```
 
 Флаги: `--subs all|virtual|computer|dev|<id,id,...>`, `--virtual true|false`,
@@ -39,9 +40,12 @@ sqlite3 youdo/db.sqlite "select sub_name, verdict, count(*) from tasks group by 
 
 ## Выводы
 
-- `youdo/db.sqlite` — дедуп/статусы уже просканированных задач.
-- `youdo/index.jsonl` — короткий мастер-индекс; читать первым.
-- `youdo/tasks/chunk_NNNN.jsonl` — полные чистые записи, по 100 на файл.
+- `../youdo-data/db.sqlite` — дедуп/статусы уже просканированных задач.
+- `../youdo-data/index.jsonl` — короткий мастер-индекс; читать первым.
+- `../youdo-data/tasks/chunk_NNNN.jsonl` — полные чистые записи, по 100 на файл.
+
+Данные сканов держим вне репо (`--out ../youdo-data`): в репо только код и
+обезличенные фикстуры; контакты третьих лиц и cookie не коммитим.
 
 Чистая запись карточки берётся из `__NEXT_DATA__ → taskState.taskInfo`:
 id, url, title, category, sub_id, sub_name, price/price_min/price_max,
@@ -53,6 +57,8 @@ description (HTML вычищен), verdict, chunk.
 
 devShell кладёт `pylsp` в PATH рядом с тем же python3, что и скрипки, —
 eglot/lsp-mode подхватывают его автоматически, менеджер пакетов не нужен.
+Рекомендуется `envrc` (`envrc-global-mode`): окружение из `.envrc` (flake, uv,
+poetry) подхватывается per-buffer; `.dir-locals.el` остаётся стандартным.
 
 ```txt
 # вариант A: вручную
@@ -60,7 +66,7 @@ nix develop
 emacs   # M-x eglot в python-буфере
 
 # вариант B: direnv (nix-direnv)
-direnv allow   # .envrc в корне: use flake ./tools/parsers
+direnv allow   # .envrc в корне репо: use flake
 ```
 
 ```elisp
@@ -73,7 +79,7 @@ direnv allow   # .envrc в корне: use flake ./tools/parsers
 ## Модель совместной работы (решение 19.12)
 
 Репозиторий = источник правды инструмента. Публикуется только этот каталог
-(аудит `audit_secrets.py` → exit 0 перед коммитом). Агент **читает** репо через
+(секреты и данные закрыты `.gitignore`; локальный аудитор вне репо — опционален). Агент **читает** репо через
 GET по raw-ссылкам (`https://raw.githubusercontent.com/<user>/<repo>/<branch>/...`)
 и **не пишет** в GitHub: сети/git из его среды нет. Правки вносит владелец:
 агент выдаёт минимальные unified-диффы или sed/однострочники в txt-блоках,
