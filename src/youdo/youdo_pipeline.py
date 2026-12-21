@@ -21,6 +21,7 @@ price,price_open,price_min,price_max,offers,views,is_virtual,is_vacancy,is_sbr,
 is_b2b,is_fee_free,has_executor,is_suspicious,created,deadline,city,addr_count,
 creator_finished,description(без HTML),verdict,chunk.
 """
+
 from types import SimpleNamespace
 
 import html as html_mod
@@ -33,27 +34,46 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("py", os.path.join(HERE, "parse_youdo.py"))
+spec = importlib.util.spec_from_file_location(
+    "py", os.path.join(HERE, "parse_youdo.py")
+)
 PY = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(PY)
-spec_fy = importlib.util.spec_from_file_location("fy", os.path.join(HERE, "fetch_youdo.py"))
+spec_fy = importlib.util.spec_from_file_location(
+    "fy", os.path.join(HERE, "fetch_youdo.py")
+)
 FY = importlib.util.module_from_spec(spec_fy)
 spec_fy.loader.exec_module(FY)
 
 BASE = "https://youdo.com"
 API = BASE + "/api/tasks/tasks/"
-UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
-      "Chrome/148.0.0.0 Safari/537.36")
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/148.0.0.0 Safari/537.36"
+)
 BASE_BODY = {
-    "q": "", "list": "all", "status": "opened", "radius": 50,
-    "lat": 55.755864, "lng": 37.617698, "page": 1,
-    "noOffers": False, "onlySbr": False, "onlyB2B": False, "onlyVacancies": False,
-    "priceMin": "", "sortType": 1, "onlyVirtual": True,
-    "sub": [], "searchRequestId": "",
+    "q": "",
+    "list": "all",
+    "status": "opened",
+    "radius": 50,
+    "lat": 55.755864,
+    "lng": 37.617698,
+    "page": 1,
+    "noOffers": False,
+    "onlySbr": False,
+    "onlyB2B": False,
+    "onlyVacancies": False,
+    "priceMin": "",
+    "sortType": 1,
+    "onlyVirtual": True,
+    "sub": [],
+    "searchRequestId": "",
 }
 TAG = re.compile(r"<[^>]+>")
 WS = re.compile(r"\s+")
-NEXT = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
+NEXT = re.compile(
+    r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S
+)
 
 
 def load_session(path):
@@ -94,8 +114,10 @@ def page_headers(cookie, extra):
     цикл редиректов (curl 47). Карточку запрашиваем как обычный браузер.
     """
     h = {
-        "accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
-                   "image/avif,image/webp,*/*;q=0.8"),
+        "accept": (
+            "text/html,application/xhtml+xml,application/xml;q=0.9,"
+            "image/avif,image/webp,*/*;q=0.8"
+        ),
         "accept-language": "ru,en-US;q=0.9,en;q=0.8",
         "user-agent": UA,
         "cookie": cookie,
@@ -119,9 +141,22 @@ def http(url, cookie, extra, token, body=None, hops=0):
     редиректов). При сбое дампим цепочку Location, чтобы видеть петлю.
     """
     is_post = body is not None
-    hdrs = headers(cookie, extra, token, True) if is_post else page_headers(cookie, extra)
-    cmd = ["curl", "-sS", "-L", "--compressed", "--max-redirs", "5", "--max-time", "60",
-           "-w", "\n%{http_code} %{url_effective} %{num_redirects}", url]
+    hdrs = (
+        headers(cookie, extra, token, True) if is_post else page_headers(cookie, extra)
+    )
+    cmd = [
+        "curl",
+        "-sS",
+        "-L",
+        "--compressed",
+        "--max-redirs",
+        "5",
+        "--max-time",
+        "60",
+        "-w",
+        "\n%{http_code} %{url_effective} %{num_redirects}",
+        url,
+    ]
     for k, v in hdrs.items():
         cmd += ["-H", "%s: %s" % (k, v)]
     if is_post:
@@ -131,18 +166,34 @@ def http(url, cookie, extra, token, body=None, hops=0):
     code, _, rest = tail.partition(" ")
     eff, _, nred = rest.partition(" ")
     if proc.returncode != 0 or code != "200":
-        dcmd = ["curl", "-sS", "-L", "--compressed", "--max-redirs", "8",
-                "-D", "-", "-o", "/dev/null", url]
+        dcmd = [
+            "curl",
+            "-sS",
+            "-L",
+            "--compressed",
+            "--max-redirs",
+            "8",
+            "-D",
+            "-",
+            "-o",
+            "/dev/null",
+            url,
+        ]
         for k, v in hdrs.items():
             dcmd += ["-H", "%s: %s" % (k, v)]
         if is_post:
             dcmd += ["--data", json.dumps(body)]
         d = subprocess.run(dcmd, capture_output=True, text=True)
-        chain = [ln for ln in d.stdout.splitlines()
-                 if ln.lower().startswith(("location:", "http/"))]
+        chain = [
+            ln
+            for ln in d.stdout.splitlines()
+            if ln.lower().startswith(("location:", "http/"))
+        ]
         print("redirect chain %s:\n%s" % (url, "\n".join(chain)), file=sys.stderr)
-        raise RuntimeError("curl %s: rc=%s code=%s redirects=%s eff=%s" %
-                           (url, proc.returncode, code, nred, eff))
+        raise RuntimeError(
+            "curl %s: rc=%s code=%s redirects=%s eff=%s"
+            % (url, proc.returncode, code, nred, eff)
+        )
     print("http %s -> %s (%s redirs)" % (url, code, nred), file=sys.stderr)
     if any(w in eff for w in ("login", "auth", "signin")):
         raise RuntimeError("redirect to login (%s): cookie протух, обнови сессию" % eff)
@@ -188,8 +239,9 @@ def clean_task(raw_html):
         d = json.loads(m.group(1))
     except ValueError:
         return None
-    ti = (((d.get("props") or {}).get("initialState") or {})
-          .get("taskState") or {}).get("taskInfo")
+    ti = (
+        ((d.get("props") or {}).get("initialState") or {}).get("taskState") or {}
+    ).get("taskInfo")
     if not ti or not ti.get("id"):
         return None
     price = ti.get("price") or {}
@@ -256,16 +308,32 @@ def map_subs_report(out):
     agg = {}
     for rec in read_index(out):
         key = (rec.get("sub_id"), rec.get("sub_name"))
-        a = agg.setdefault(key, {"total": 0, "KEEP": 0, "people": 0, "grey": 0, "other": 0})
+        a = agg.setdefault(
+            key, {"total": 0, "KEEP": 0, "people": 0, "grey": 0, "other": 0}
+        )
         v = rec.get("verdict")
         a["total"] += 1
         a[v if v in ("KEEP", "people", "grey") else "other"] += 1
     lines = ["sub_id | name | total | KEEP | people | grey | other | verdict"]
     for (sid, name), a in sorted(agg.items(), key=lambda kv: -kv[1]["KEEP"]):
-        keep = "keep" if a["KEEP"] else (
-            "drop" if a["people"] + a["grey"] >= a["total"] // 2 else "review")
-        lines.append("%s | %s | %d | %d | %d | %d | %d | %s" %
-                     (sid, name, a["total"], a["KEEP"], a["people"], a["grey"], a["other"], keep))
+        keep = (
+            "keep"
+            if a["KEEP"]
+            else ("drop" if a["people"] + a["grey"] >= a["total"] // 2 else "review")
+        )
+        lines.append(
+            "%s | %s | %d | %d | %d | %d | %d | %s"
+            % (
+                sid,
+                name,
+                a["total"],
+                a["KEEP"],
+                a["people"],
+                a["grey"],
+                a["other"],
+                keep,
+            )
+        )
     return "\n".join(lines)
 
 
@@ -277,10 +345,17 @@ def chunk_writer(out, chunk_size):
         if state["fh"] is None or state["n"] >= chunk_size:
             if state["fh"]:
                 state["fh"].close()
-            idx = 1 + len([f for f in os.listdir(os.path.join(out, "tasks"))
-                           if f.startswith("chunk_")])
+            idx = 1 + len(
+                [
+                    f
+                    for f in os.listdir(os.path.join(out, "tasks"))
+                    if f.startswith("chunk_")
+                ]
+            )
             state["name"] = "chunk_%04d.jsonl" % idx
-            state["fh"] = open(os.path.join(out, "tasks", state["name"]), "a", encoding="utf-8")
+            state["fh"] = open(
+                os.path.join(out, "tasks", state["name"]), "a", encoding="utf-8"
+            )
             state["n"] = 0
         rec["chunk"] = state["name"]
         state["fh"].write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -296,23 +371,62 @@ def store(write, rec, verdict, out):
     rec["verdict"] = verdict
     chunk = write(rec)
     with open(os.path.join(out, "index.jsonl"), "a", encoding="utf-8") as fh:
-        fh.write(json.dumps({k: rec.get(k) for k in
-                             ("id", "url", "sub_id", "sub_name", "category", "title",
-                              "price", "price_open", "price_max", "offers",
-                              "verdict", "chunk")},
-                            ensure_ascii=False) + "\n")
+        fh.write(
+            json.dumps(
+                {
+                    k: rec.get(k)
+                    for k in (
+                        "id",
+                        "url",
+                        "sub_id",
+                        "sub_name",
+                        "category",
+                        "title",
+                        "price",
+                        "price_open",
+                        "price_max",
+                        "offers",
+                        "verdict",
+                        "chunk",
+                    )
+                },
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
 
 
-def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
-        chunk_size=100, sleep=1.0, max_tasks=0, rescan=False,
-        parse_only=None, map_subs=False, floor=1500):
+def run(
+    session=None,
+    out="data/youdo",
+    pages=0,
+    subs="all",
+    virtual="true",
+    chunk_size=100,
+    sleep=1.0,
+    max_tasks=0,
+    rescan=False,
+    parse_only=None,
+    map_subs=False,
+    floor=1500,
+):
     """Интерфейс для src/main.py. Без argparse — параметры приходят из main."""
     if session is None:
         session = "src/youdo/youdo_session.json"
-    args = SimpleNamespace(session=session, out=out, pages=pages, subs=subs,
-                           virtual=virtual, chunk_size=chunk_size, sleep=sleep,
-                           max_tasks=max_tasks, rescan=rescan,
-                           parse_only=parse_only, map_subs=map_subs, floor=floor)
+    args = SimpleNamespace(
+        session=session,
+        out=out,
+        pages=pages,
+        subs=subs,
+        virtual=virtual,
+        chunk_size=chunk_size,
+        sleep=sleep,
+        max_tasks=max_tasks,
+        rescan=rescan,
+        parse_only=parse_only,
+        map_subs=map_subs,
+        floor=floor,
+    )
 
     os.makedirs(args.out, exist_ok=True)
     write, state = chunk_writer(args.out, args.chunk_size)
@@ -325,11 +439,20 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
             raw = open(path, encoding="utf-8").read()
             if fn.endswith(".json"):
                 for it in concat_items([raw]):
-                    rec = {"id": it.get("Id"), "url": BASE + str(it.get("Url") or ""),
-                           "title": it.get("Name"), "category": it.get("CategoryFlag"),
-                           "sub_id": None, "sub_name": None, "price": None,
-                           "price_max": None, "offers": it.get("OffersCount"),
-                           "views": None, "is_virtual": None, "description": ""}
+                    rec = {
+                        "id": it.get("Id"),
+                        "url": BASE + str(it.get("Url") or ""),
+                        "title": it.get("Name"),
+                        "category": it.get("CategoryFlag"),
+                        "sub_id": None,
+                        "sub_name": None,
+                        "price": None,
+                        "price_max": None,
+                        "offers": it.get("OffersCount"),
+                        "views": None,
+                        "is_virtual": None,
+                        "description": "",
+                    }
                     records.append(rec)
             elif fn.endswith(".html"):
                 rec = clean_task(raw)
@@ -337,11 +460,23 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
                     records.append(rec)
     else:
         cookie, extra, token = load_session(args.session)
-        subs = FY.ALL_SUBS if args.subs == "all" else (
-            FY.SUBS_VIRTUAL if args.subs == "virtual" else
-            FY.SUBS_COMPUTER if args.subs == "computer" else
-            FY.SUBS_DEV if args.subs == "dev" else
-            [int(x) for x in args.subs.split(",")])
+        subs = (
+            FY.ALL_SUBS
+            if args.subs == "all"
+            else (
+                FY.SUBS_VIRTUAL
+                if args.subs == "virtual"
+                else (
+                    FY.SUBS_COMPUTER
+                    if args.subs == "computer"
+                    else (
+                        FY.SUBS_DEV
+                        if args.subs == "dev"
+                        else [int(x) for x in args.subs.split(",")]
+                    )
+                )
+            )
+        )
         bodies = gen_list_requests(args.pages or 1, subs, args.virtual == "true")
         raws = []
         for i, b in enumerate(bodies, 1):
@@ -355,7 +490,7 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
         print("items concat: %d" % len(items), file=sys.stderr)
         todo = [it for it in items if it.get("Id") not in known]
         if args.max_tasks:
-            todo = todo[:args.max_tasks]
+            todo = todo[: args.max_tasks]
         for n, it in enumerate(todo, 1):
             tid = it["Id"]
             try:
@@ -365,11 +500,20 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
                 print("task %d FAIL %s" % (tid, exc), file=sys.stderr)
                 rec = None
             if rec is None:
-                rec = {"id": tid, "url": BASE + "/t%d" % tid, "title": it.get("Name"),
-                       "category": it.get("CategoryFlag"), "sub_id": None,
-                       "sub_name": None, "price": None, "price_max": None,
-                       "offers": it.get("OffersCount"), "views": None,
-                       "is_virtual": None, "description": ""}
+                rec = {
+                    "id": tid,
+                    "url": BASE + "/t%d" % tid,
+                    "title": it.get("Name"),
+                    "category": it.get("CategoryFlag"),
+                    "sub_id": None,
+                    "sub_name": None,
+                    "price": None,
+                    "price_max": None,
+                    "offers": it.get("OffersCount"),
+                    "views": None,
+                    "is_virtual": None,
+                    "description": "",
+                }
                 rec["verdict"] = "login-wall"
             records.append(rec)
             print("task %d/%d %s" % (n, len(todo), tid), file=sys.stderr)
@@ -379,8 +523,13 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
         if rec["id"] in known and not args.rescan:
             continue
         v = rec.get("verdict") or PY.verdict_of(
-            " ".join(str(rec.get(k) or "") for k in ("title", "description", "sub_name", "category")),
-            rec.get("price") or None, floor=args.floor)
+            " ".join(
+                str(rec.get(k) or "")
+                for k in ("title", "description", "sub_name", "category")
+            ),
+            rec.get("price") or None,
+            floor=args.floor,
+        )
         store(write, rec, v, args.out)
         known.add(rec["id"])
     if state["fh"]:
@@ -388,5 +537,7 @@ def run(session=None, out="data/youdo", pages=0, subs="all", virtual="true",
 
     if args.map_subs:
         print(map_subs_report(args.out))
-    print("stored %d records; index=%s/index.jsonl" %
-          (len(records), args.out), file=sys.stderr)
+    print(
+        "stored %d records; index=%s/index.jsonl" % (len(records), args.out),
+        file=sys.stderr,
+    )
